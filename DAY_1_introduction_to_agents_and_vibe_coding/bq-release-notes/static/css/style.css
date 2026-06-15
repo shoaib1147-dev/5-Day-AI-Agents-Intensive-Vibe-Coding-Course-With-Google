@@ -41,6 +41,34 @@
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Light Theme Variables override */
+body[data-theme="light"] {
+    --bg-main: hsl(220, 20%, 96%);
+    --bg-surface: hsl(0, 0%, 100%);
+    --bg-surface-elevated: hsl(220, 15%, 90%);
+    --border-color: hsl(214, 32%, 84%);
+    --border-color-active: hsl(217, 91%, 60%);
+    
+    --primary-light: hsla(217, 91%, 60%, 0.08);
+    
+    --text-primary: hsl(222, 47%, 12%);
+    --text-secondary: hsl(215, 25%, 32%);
+    --text-muted: hsl(215, 16%, 50%);
+    
+    --color-feature-bg: hsla(142, 71%, 45%, 0.1);
+    --color-change-bg: hsla(199, 89%, 48%, 0.1);
+    --color-announcement-bg: hsla(271, 91%, 65%, 0.1);
+    --color-deprecation-bg: hsla(27, 96%, 61%, 0.1);
+    --color-general-bg: hsla(215, 20%, 65%, 0.1);
+}
+
+/* Light Theme Title override */
+body[data-theme="light"] .title-section h1 {
+    background: linear-gradient(135deg, var(--text-primary) 30%, var(--primary) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
 /* Global resets & Scrollbar */
 * {
     box-sizing: border-box;

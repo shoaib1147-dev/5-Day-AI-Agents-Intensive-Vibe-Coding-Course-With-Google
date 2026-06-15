@@ -15,6 +15,9 @@ const refreshBtn = document.getElementById('refresh-btn');
 const refreshIcon = document.getElementById('refresh-icon');
 const statusTime = document.getElementById('status-time');
 const feedContainer = document.getElementById('feed-container');
+const themeToggleBtn = document.getElementById('theme-toggle-btn');
+const themeIcon = document.getElementById('theme-icon');
+const exportCsvBtn = document.getElementById('export-csv-btn');
 
 // Stats Elements
 const statTotal = document.getElementById('stat-total');
@@ -41,6 +44,7 @@ const toastContainer = document.getElementById('toast-container');
 
 // Init
 document.addEventListener('DOMContentLoaded', () => {
+    initTheme();
     fetchNotes(false);
     setupEventListeners();
 });
@@ -48,6 +52,21 @@ document.addEventListener('DOMContentLoaded', () => {
 // Event Listeners Setup
 function setupEventListeners() {
     refreshBtn.addEventListener('click', () => fetchNotes(true));
+    
+    if (themeToggleBtn) {
+        themeToggleBtn.addEventListener('click', () => {
+            const currentTheme = document.body.getAttribute('data-theme') || 'dark';
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            document.body.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeIcon(newTheme);
+            showToast(`Switched to ${newTheme} theme.`);
+        });
+    }
+
+    if (exportCsvBtn) {
+        exportCsvBtn.addEventListener('click', exportToCSV);
+    }
     
     searchInput.addEventListener('input', (e) => {
         state.filters.search = e.target.value.toLowerCase();
@@ -335,6 +354,19 @@ function renderFeed() {
             const quickActions = document.createElement('div');
             quickActions.className = 'quick-actions';
             
+            const copyQuickBtn = document.createElement('button');
+            copyQuickBtn.className = 'btn btn-secondary btn-icon-only';
+            copyQuickBtn.title = 'Copy update text to clipboard';
+            copyQuickBtn.innerHTML = '<i class="fa-regular fa-copy"></i>';
+            copyQuickBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const plainText = stripHtml(update.content).replace(/\s+/g, ' ').trim();
+                const formattedText = `BigQuery ${update.type} (${day.date}):\n${plainText}`;
+                navigator.clipboard.writeText(formattedText)
+                    .then(() => showToast('Update copied to clipboard!'))
+                    .catch(err => showToast('Failed to copy: ' + err, 'error'));
+            });
+
             const tweetQuickBtn = document.createElement('button');
             tweetQuickBtn.className = 'btn btn-secondary btn-icon-only';
             tweetQuickBtn.title = 'Instantly Tweet this update';
@@ -352,6 +384,7 @@ function renderFeed() {
                 }
             });
 
+            quickActions.appendChild(copyQuickBtn);
             quickActions.appendChild(tweetQuickBtn);
             metaRow.appendChild(typeBadge);
             metaRow.appendChild(quickActions);
@@ -563,4 +596,83 @@ function showToast(message, type = 'success') {
             toast.remove();
         }, 300);
     }, 4000);
+}
+
+// Theme Helpers
+function initTheme() {
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    document.body.setAttribute('data-theme', savedTheme);
+    updateThemeIcon(savedTheme);
+}
+
+function updateThemeIcon(theme) {
+    if (themeIcon) {
+        if (theme === 'light') {
+            themeIcon.className = 'fa-solid fa-sun';
+        } else {
+            themeIcon.className = 'fa-solid fa-moon';
+        }
+    }
+}
+
+// CSV Export Helpers
+function getFilteredNotesList() {
+    let list = [];
+    state.notes.forEach(day => {
+        day.updates.forEach(update => {
+            // Filter by type
+            if (state.filters.type !== 'all' && update.type.toLowerCase() !== state.filters.type) {
+                return;
+            }
+            // Filter by search text
+            if (state.filters.search) {
+                const plainText = stripHtml(update.content).toLowerCase();
+                const typeText = update.type.toLowerCase();
+                if (!plainText.includes(state.filters.search) && !typeText.includes(state.filters.search)) {
+                    return;
+                }
+            }
+            list.push({
+                date: day.date,
+                type: update.type,
+                content: stripHtml(update.content).replace(/\s+/g, ' ').trim(),
+                link: day.link
+            });
+        });
+    });
+    return list;
+}
+
+function exportToCSV() {
+    const selectedKeys = Object.keys(state.selectedItems);
+    const items = selectedKeys.length > 0
+        ? Object.values(state.selectedItems).map(item => ({
+            date: item.date,
+            type: item.type,
+            content: stripHtml(item.content).replace(/\s+/g, ' ').trim(),
+            link: item.link
+        }))
+        : getFilteredNotesList();
+
+    if (items.length === 0) {
+        showToast('No notes available to export.', 'error');
+        return;
+    }
+
+    let csvContent = "\ufeffDate,Type,Description,Link\n"; // Include UTF-8 BOM for Excel compatibility
+    items.forEach(item => {
+        const escapedContent = item.content.replace(/"/g, '""');
+        csvContent += `"${item.date}","${item.type}","${escapedContent}","${item.link}"\n`;
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `bigquery_release_notes_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    showToast(`Exported ${items.length} updates to CSV!`);
 }
