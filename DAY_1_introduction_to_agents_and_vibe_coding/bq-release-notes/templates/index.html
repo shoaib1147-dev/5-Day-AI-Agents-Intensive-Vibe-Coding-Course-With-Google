@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Pulse</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Style -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Main Application Workspace -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="header">
+                <div class="title-section">
+                    <h1>BigQuery Release Pulse</h1>
+                    <p>Track, filter, and share Google BigQuery release notes and updates.</p>
+                </div>
+                <div class="status-control">
+                    <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                        <i id="refresh-icon" class="fa-solid fa-rotate"></i>
+                        <span>Refresh Notes</span>
+                    </button>
+                    <span id="status-time" class="last-updated">Checking feed...</span>
+                </div>
+            </header>
+
+            <!-- Metrics / Analytics Grid -->
+            <section class="analytics-grid" id="analytics-grid">
+                <div class="stat-card total">
+                    <span class="stat-label">Total Updates</span>
+                    <span class="stat-val" id="stat-total">-</span>
+                </div>
+                <div class="stat-card features">
+                    <span class="stat-label">Features</span>
+                    <span class="stat-val" id="stat-features">-</span>
+                </div>
+                <div class="stat-card changes">
+                    <span class="stat-label">Changes</span>
+                    <span class="stat-val" id="stat-changes">-</span>
+                </div>
+                <div class="stat-card announcements">
+                    <span class="stat-label">Announcements</span>
+                    <span class="stat-val" id="stat-announcements">-</span>
+                </div>
+            </section>
+
+            <!-- Filtering and Search Bar -->
+            <section class="filter-bar">
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="search-input" placeholder="Search update content, links, code...">
+                </div>
+                
+                <div class="filter-pills" id="filter-pills">
+                    <div class="filter-pill active" data-type="all">All</div>
+                    <div class="filter-pill" data-type="feature">Features</div>
+                    <div class="filter-pill" data-type="change">Changes</div>
+                    <div class="filter-pill" data-type="announcement">Announcements</div>
+                    <div class="filter-pill" data-type="deprecation">Deprecations</div>
+                </div>
+
+                <div class="sort-wrapper">
+                    <label for="sort-select" style="font-size: 0.85rem; color: var(--text-secondary);">Sort:</label>
+                    <select id="sort-select">
+                        <option value="newest">Newest First</option>
+                        <option value="oldest">Oldest First</option>
+                    </select>
+                </div>
+            </section>
+
+            <!-- Release Notes Feed -->
+            <div id="feed-container" class="feed-container">
+                <!-- Skeletons (rendered during loading) -->
+                <div class="daily-section skeleton-wrapper">
+                    <div class="daily-header">
+                        <div class="skeleton-text skeleton" style="width: 150px; height: 1.5rem;"></div>
+                        <div class="daily-line"></div>
+                    </div>
+                    <div class="update-card skeleton" style="height: 120px;"></div>
+                    <div class="update-card skeleton" style="height: 100px;"></div>
+                </div>
+                <div class="daily-section skeleton-wrapper">
+                    <div class="daily-header">
+                        <div class="skeleton-text skeleton" style="width: 120px; height: 1.5rem;"></div>
+                        <div class="daily-line"></div>
+                    </div>
+                    <div class="update-card skeleton" style="height: 110px;"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Sidebar - Tweet Composer -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">
+                    <i class="fa-brands fa-x-twitter"></i>
+                    <span>Tweet Composer</span>
+                </div>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                    Select updates from the feed to compile your post.
+                </p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="composer-empty" class="composer-empty-state">
+                <i class="fa-regular fa-square-check"></i>
+                <p>No updates selected.<br><span style="font-size: 0.8rem; color: var(--text-muted);">Click on any release note card to start drafting your tweet.</span></p>
+            </div>
+
+            <!-- Active Composer Workspace -->
+            <div id="composer-workspace" class="composer-workspace" style="display: none;">
+                <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Selected Items:</label>
+                    <div id="selected-items-list" class="selected-items-list">
+                        <!-- Items populated dynamically -->
+                    </div>
+                </div>
+
+                <div class="composer-text-container">
+                    <label for="tweet-text" style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); display: flex; justify-content: space-between;">
+                        <span>Tweet Draft</span>
+                        <a href="#" id="clear-composer" style="font-size: 0.8rem; color: var(--text-muted); text-decoration: none;">Clear all</a>
+                    </label>
+                    <textarea id="tweet-text" class="composer-textarea" placeholder="Craft your perfect tweet here..."></textarea>
+                    
+                    <div class="composer-footer">
+                        <div class="composer-quick-actions">
+                            <button id="add-hashtags" class="btn btn-secondary btn-icon-only" title="Append tech hashtags">
+                                <i class="fa-solid fa-hashtag"></i>
+                            </button>
+                            <button id="add-date-header" class="btn btn-secondary btn-icon-only" title="Add BigQuery updates header">
+                                <i class="fa-solid fa-calendar-days"></i>
+                            </button>
+                        </div>
+                        <span id="char-counter" class="char-counter">0 / 280</span>
+                    </div>
+                </div>
+
+                <button id="tweet-btn" class="btn btn-twitter">
+                    <i class="fa-brands fa-x-twitter"></i>
+                    <span>Share on X</span>
+                </button>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- JS Application Scripts -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
